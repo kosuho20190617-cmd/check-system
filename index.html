@@ -28,7 +28,7 @@
     .btn-pw-change { background-color: #555 !important; }
     .btn-log-view { background-color: #2980b9 !important; }
     .btn-edit-log-view { background-color: #d35400 !important; }
-    .btn-boss-manage { background-color: #8e44ad !important; display: none; }
+    .btn-boss-manage { background-color: #8e44ad !important; }
     
     .filter-box { display: flex; gap: 6px; margin: 8px 0 12px 0; justify-content: flex-start; align-items: center; padding: 0 4px; }
     .filter-box select { font-size: 12px; padding: 6px; margin-bottom: 0; width: auto; flex: 1; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
@@ -56,6 +56,32 @@
 
     .log-modal-content { background: white; padding: 20px 15px; border-radius: 16px; width: 100%; max-width: 520px; text-align: center; box-sizing: border-box; max-height: 80vh; display: flex; flex-direction: column; }
     .log-table-container { overflow-y: auto; max-height: 350px; border: 1px solid #eee; border-radius: 8px; margin: 10px 0; }
+
+    /* ===== 급여 계산 ===== */
+    .pay-box { text-align: left; padding: 0 4px; }
+    .pay-row { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
+    .pay-box select, .pay-box input[type="number"], .pay-box input[type="date"] { font-size: 13px; padding: 8px; margin: 0; border-radius: 6px; border: 1px solid #ccc; background: #fff; box-sizing: border-box; min-width: 0; }
+    .pay-box select { flex: 1; width: auto; }
+    .pay-box input[type="number"] { flex: 1; width: auto; text-align: right; }
+    .pay-box input[type="date"] { flex: 1; width: auto; }
+    .pay-btn { padding: 8px 14px; font-size: 13px; background-color: #3aafa9; border-radius: 6px; width: auto; }
+    .pay-check { display: block; font-size: 12px; color: #444; margin: 6px 0; }
+    .pay-check input { margin-right: 4px; vertical-align: middle; }
+    .pay-tabs { display: flex; gap: 4px; margin: 10px 0 6px 0; }
+    .pay-tab { flex: 1; padding: 9px 0; font-size: 13px; background-color: #b8c4c2; border-radius: 6px; }
+    .pay-tab.active { background-color: #2b7a78; }
+    .pay-period { font-size: 12px; color: #2b7a78; font-weight: bold; margin: 8px 0 6px 0; text-align: center; }
+    .pay-card { border: 1px solid #e3e8e8; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fbfdfd; }
+    .pay-card.total { background: #eaf6f5; border-color: #3aafa9; }
+    .pay-card-title { font-weight: bold; font-size: 14px; color: #333; margin-bottom: 6px; }
+    .pay-line { display: flex; justify-content: space-between; font-size: 12px; color: #555; padding: 2px 0; }
+    .pay-line b { color: #333; }
+    .pay-line.sum { border-top: 1px dashed #bbb; margin-top: 4px; padding-top: 6px; font-size: 14px; }
+    .pay-line.sum b { color: #e2584d; font-size: 15px; }
+    .pay-note { font-size: 10px; color: #888; line-height: 1.5; margin-top: 8px; }
+    .pay-empty { text-align: center; font-size: 12px; color: #888; padding: 14px 0; }
+    .pay-label { font-size: 12px; color: #444; white-space: nowrap; min-width: 64px; }
+    .pay-box textarea { width: 100%; box-sizing: border-box; font-size: 13px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; margin: 4px 0 8px 0; }
   </style>
 </head>
 <body>
@@ -111,6 +137,47 @@
       </tbody>
     </table>
 
+    <h3>💰 급여 계산</h3>
+    <div class="pay-box">
+      <div class="pay-card">
+        <div class="pay-card-title">직원별 급여 설정</div>
+        <div class="pay-row"><select id="wage-name-select" onchange="onWageNameChange()"></select></div>
+        <div class="pay-row"><span class="pay-label">업무 시작일</span><input type="date" id="wage-start-input"></div>
+        <div class="pay-row"><span class="pay-label">시급 (원)</span><input type="number" id="wage-input" placeholder="예: 10320" inputmode="numeric" min="0"></div>
+        <div class="pay-row"><span class="pay-label">급여 형태</span>
+          <select id="wage-type-select">
+            <option value="day">일급</option>
+            <option value="week">주급</option>
+            <option value="month" selected>월급</option>
+          </select>
+        </div>
+        <div class="pay-row"><button class="pay-btn" style="flex:1;" onclick="saveWage()">직원 설정 저장</button></div>
+        <div class="pay-note">※ 한 번 저장하면 수정하기 전까지 계속 적용돼요. 일급은 하루, 주급은 시작일부터 7일 단위, 월급은 시작일의 '일'부터 다음 달 전날까지 정산해요. 시작일을 비우면 주는 월~일, 월은 1일~말일이에요.</div>
+      </div>
+
+      <div class="pay-card">
+        <div class="pay-card-title">휴일 설정 (휴일근무수당 기준)</div>
+        <label class="pay-check"><input type="checkbox" id="holiday-sunday-toggle" checked>일요일을 휴일로 적용</label>
+        <textarea id="holiday-dates" rows="3" placeholder="공휴일 날짜를 한 줄에 하나씩 입력 (예: 2026-12-25)"></textarea>
+        <div class="pay-row"><button class="pay-btn" style="flex:1;" onclick="saveHolidays()">휴일 설정 저장</button></div>
+      </div>
+
+      <label class="pay-check"><input type="checkbox" id="holiday-toggle" checked onchange="renderPayroll()">주휴수당 포함 (주급·월급 / 주 15시간 이상 근무 시 자동 계산)</label>
+      <label class="pay-check"><input type="checkbox" id="holiday-work-toggle" checked onchange="renderPayroll()">휴일근무수당 포함 (휴일 근무 시간 × 시급 × 0.5 가산)</label>
+
+      <div class="pay-row">
+        <input type="date" id="pay-date" onchange="renderPayroll()">
+        <button class="pay-btn" style="background-color:#6c757d;" onclick="setPayToday()">오늘</button>
+      </div>
+      <div class="pay-period" id="pay-period-label"></div>
+      <div id="pay-result"></div>
+      <div class="pay-note">
+        ※ 기본급 = 시급 × 근무시간(분 단위, 원 미만 반올림). 일급은 선택한 날짜 하루, 주급·월급은 직원별 정산기간 전체입니다. 퇴근 기록이 없는 건은 제외됩니다.<br>
+        ※ 주휴수당(주급·월급에만 적용) = 주 근무시간이 15시간 이상일 때 (주 근무시간 ÷ 40 × 8시간, 최대 8시간) × 시급. 월급에는 각 주의 마지막 날이 정산기간에 속하는 주의 주휴수당이 합산됩니다. 소정근로일 개근 여부는 반영하지 않습니다.<br>
+        ※ 휴일근무수당 = 휴일(일요일·등록한 공휴일)에 일한 시간 × 시급 × 0.5 (8시간 초과분은 × 1.0). 기본급에 1.0배는 이미 포함되어 있어 가산분만 더합니다. 연장·야간 가산은 포함하지 않습니다.
+      </div>
+    </div>
+
     <h3>📋 날짜별 근무 상세 기록</h3>
     <div class="filter-box">
       <select id="record-year-select" onchange="renderRecords()"></select>
@@ -165,7 +232,7 @@
   <div id="boss-manage-modal" class="modal">
     <div class="log-modal-content">
       <h3>👑 사장님 계정 관리</h3>
-      <p style="font-size: 11px; color: #666; margin-bottom: 5px;">새로운 사장님 계정을 추가하거나 관리합니다.</p>
+      <p style="font-size: 11px; color: #666; margin-bottom: 5px;">사장님 계정(아이디=이름)을 추가·수정·삭제합니다.</p>
       <div style="display: flex; gap: 5px; margin-bottom: 10px;">
         <input type="text" id="new-boss-name" placeholder="사장님 이름" style="margin:0; font-size:13px; padding:8px;">
         <input type="password" id="new-boss-pw" placeholder="비밀번호" style="margin:0; font-size:13px; padding:8px;">
@@ -195,8 +262,8 @@
       <p id="edit-boss-target-label" style="font-size: 12px; color: #666; margin-bottom: 10px;"></p>
       <label style="font-size: 11px; display:block; text-align:left; color:#555;">새로운 사장님 이름</label>
       <input type="text" id="edit-boss-name-input" placeholder="이름">
-      <label style="font-size: 11px; display:block; text-align:left; color:#555;">새로운 비밀번호 (변경시에만 입력)</label>
-      <input type="password" id="edit-boss-pw-input" placeholder="비밀번호">
+      <label style="font-size: 11px; display:block; text-align:left; color:#555;">새로운 비밀번호 (비워두면 기존 유지)</label>
+      <input type="password" id="edit-boss-pw-input" placeholder="변경할 때만 입력">
       <div class="modal-btns">
         <button class="btn-cancel" onclick="closeEditBossModal()">취소</button>
         <button class="btn-boss" onclick="saveEditedBoss()">저장</button>
@@ -275,12 +342,14 @@
   </div>
 
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyWTc1QpimuQNYxvncGAFqMix9tbvwDheyZBS9F4tUcNmiCr8W_idfzNbo73wsia9I6ug/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyh9gdWQkfuQ_Fw1ciegD_69O0aodwCIr0wmZtUNOrX19zaLAuOrebk-RsysE0zaxlckA/exec";
 
     var currentEditRow = null;
     var currentEditBossName = null;
     var loggedInUser = "";
     var loggedInRole = "";
+    var loggedInId = "";
+    var loggedInPw = "";
     var rawDataCache = { records: [], monthlySummary: {} };
     
     var isFirstLoad = true;
@@ -299,11 +368,6 @@
         document.getElementById('admin-view').style.display = 'block';
         document.getElementById('admin-title').innerText = '👑 ' + loggedInUser + ' 현황';
         
-        if (loggedInRole === 'master') {
-          document.getElementById('btn-boss-manage').style.display = 'inline-block';
-        } else {
-          document.getElementById('btn-boss-manage').style.display = 'none';
-        }
         isFirstLoad = true;
         loadData();
       }
@@ -399,7 +463,7 @@
         }
         editLogs.forEach(function(l) {
           var tr = document.createElement('tr');
-          var badgeColor = l.actionType === '시간수정' ? '#f39c12' : '#e74c3c';
+          var badgeColor = l.actionType === '시간수정' ? '#f39c12' : ((l.actionType === '시급변경' || l.actionType.indexOf('급여') === 0) ? '#2980b9' : (l.actionType.indexOf('계정') === 0 ? '#8e44ad' : '#e74c3c'));
           var html = '<td style="font-size:10px;">' + l.time + '</td>' +
                      '<td style="font-weight:bold; font-size:11px;">' + l.adminName + '</td>' +
                      '<td><span style="background-color:' + badgeColor + '; color:white; padding:2px 6px; border-radius:4px; font-size:9px;">' + l.actionType + '</span></td>' +
@@ -446,31 +510,40 @@
     }
     function closeBossManageModal() { document.getElementById('boss-manage-modal').style.display = 'none'; }
 
-    function loadBossList() {
-      fetch(WEB_APP_URL + '?action=getAdminConfig')
-      .then(res => res.json())
-      .then(data => {
-        var bossList = data.bossList || [];
-        var tbody = document.getElementById('boss-list-tbody');
-        tbody.innerHTML = '';
-        if (bossList.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="2">등록된 사장님이 없습니다.</td></tr>';
-          return;
-        }
-        bossList.forEach(function(b) {
-          var tr = document.createElement('tr');
-          tr.innerHTML = '<td style="font-weight:bold;">' + b.name + '</td>' +
-                         '<td class="action-cell" style="border-bottom:none;"><button class="btn-action btn-edit" onclick="openEditBossModal(\'' + b.name + '\', \'' + b.pw + '\')">수정</button><button class="btn-action btn-del" onclick="deleteBoss(\'' + b.name + '\')">삭제</button></td>';
-          tbody.appendChild(tr);
-        });
-      });
+    function acct(action, extra) {
+      var body = Object.assign({ action: action, authId: loggedInId, authPw: loggedInPw }, extra || {});
+      return fetch(WEB_APP_URL, { method: 'POST', body: JSON.stringify(body) }).then(function(r) { return r.json(); });
+    }
+    function mkBtn(cls, text, fn) {
+      var b = document.createElement('button');
+      b.className = 'btn-action ' + cls; b.textContent = text; b.onclick = fn;
+      return b;
     }
 
-    function openEditBossModal(name, pw) {
+    function loadBossList() {
+      var tbody = document.getElementById('boss-list-tbody');
+      acct('listBosses').then(function(res) {
+        tbody.innerHTML = '';
+        if (!res.success) { tbody.innerHTML = '<tr><td colspan="2">' + esc(res.message) + '</td></tr>'; return; }
+        if (res.bosses.length === 0) { tbody.innerHTML = '<tr><td colspan="2">등록된 사장님이 없습니다.</td></tr>'; return; }
+        res.bosses.forEach(function(name) {
+          var isMe = (name === loggedInId);
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td style="font-weight:bold;">' + esc(name) + (isMe ? ' (나)' : '') + '</td><td class="action-cell" style="border-bottom:none;"></td>';
+          var cell = tr.lastChild;
+          cell.appendChild(mkBtn('btn-edit', '수정', function() { openEditBossModal(name); }));
+          if (!isMe) cell.appendChild(mkBtn('btn-del', '삭제', function() { deleteBoss(name); }));
+          tbody.appendChild(tr);
+        });
+      })
+      .catch(function() { tbody.innerHTML = '<tr><td colspan="2">불러오기 실패. 다시 시도해주세요.</td></tr>'; });
+    }
+
+    function openEditBossModal(name) {
       currentEditBossName = name;
       document.getElementById('edit-boss-target-label').innerText = '대상 사장님: ' + name;
       document.getElementById('edit-boss-name-input').value = name;
-      document.getElementById('edit-boss-pw-input').value = pw;
+      document.getElementById('edit-boss-pw-input').value = '';
       document.getElementById('edit-boss-modal').style.display = 'flex';
     }
     function closeEditBossModal() {
@@ -479,55 +552,46 @@
     }
 
     function saveEditedBoss() {
+      var target = currentEditBossName;
       var newName = document.getElementById('edit-boss-name-input').value.trim();
       var newPw = document.getElementById('edit-boss-pw-input').value.trim();
-      if (!newName || !newPw) { alert('이름과 비밀번호를 모두 입력해주세요.'); return; }
-
-      fetch(WEB_APP_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'updateBoss', targetName: currentEditBossName, newBossName: newName, newBossPw: newPw })
-      })
-      .then(res => res.json())
-      .then(res => {
+      if (!newName) { alert('이름을 입력해주세요.'); return; }
+      acct('updateBoss', { targetName: target, newBossName: newName, newBossPw: newPw })
+      .then(function(res) {
         alert(res.message);
-        if (res.success) {
-          closeEditBossModal();
-          loadBossList();
+        if (!res.success) return;
+        if (target === loggedInId) {   // 내 계정을 바꾼 경우 로그인 정보 갱신
+          loggedInId = res.newName; loggedInUser = res.newName;
+          if (newPw) loggedInPw = newPw;
+          document.getElementById('admin-title').innerText = '👑 ' + loggedInUser + ' 현황';
         }
-      });
+        closeEditBossModal();
+        loadBossList();
+      })
+      .catch(function() { alert('저장 중 오류가 발생했습니다.'); });
     }
 
     function addBoss() {
       var name = document.getElementById('new-boss-name').value.trim();
       var pw = document.getElementById('new-boss-pw').value.trim();
       if (!name || !pw) { alert('이름과 비밀번호를 입력해주세요.'); return; }
-
-      fetch(WEB_APP_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'addBoss', bossName: name, bossPw: pw })
-      })
-      .then(res => res.json())
-      .then(res => {
+      acct('addBoss', { bossName: name, bossPw: pw })
+      .then(function(res) {
         alert(res.message);
         if (res.success) {
           document.getElementById('new-boss-name').value = '';
           document.getElementById('new-boss-pw').value = '';
           loadBossList();
         }
-      });
+      })
+      .catch(function() { alert('추가 중 오류가 발생했습니다.'); });
     }
 
     function deleteBoss(name) {
       if (!confirm(name + ' 사장님 계정을 삭제하시겠습니까?')) return;
-      fetch(WEB_APP_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'deleteBoss', bossName: name })
-      })
-      .then(res => res.json())
-      .then(res => {
-        alert(res.message);
-        if (res.success) loadBossList();
-      });
+      acct('deleteBoss', { bossName: name })
+      .then(function(res) { alert(res.message); if (res.success) loadBossList(); })
+      .catch(function() { alert('삭제 중 오류가 발생했습니다.'); });
     }
 
     function checkPassword() {
@@ -545,6 +609,8 @@
         if (data.success) {
           loggedInUser = data.name;
           loggedInRole = data.role;
+          loggedInId = loginId;
+          loggedInPw = pw;
           closeLoginModal();
           switchView('admin');
         } else {
@@ -567,7 +633,7 @@
       .then(res => res.json())
       .then(res => {
         alert(res.message);
-        if (res.success) closePwModal();
+        if (res.success) { loggedInPw = newPw.trim(); closePwModal(); }
       });
     }
 
@@ -603,6 +669,7 @@
         
         renderSummary();
         renderRecords();
+        loadWages(function() { initPayroll(); });
 
         document.getElementById('update-time').innerText = '갱신 완료: ' + new Date().toLocaleTimeString();
         isFirstLoad = false;
@@ -789,6 +856,311 @@
       })
       .then(res => res.json())
       .then(res => { alert(res.message); if (res.success) { closeEditModal(); loadData(); } });
+    }
+
+    // ================= 급여 계산 =================
+    var wageCache = {};
+    var paySettings = { sunday: true, holidays: [] };
+    var payInited = false;
+    var PAY_LABEL = { day: '일급', week: '주급', month: '월급' };
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    function parseDate(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+    function addDays(s, n) { var d = parseDate(s); d.setDate(d.getDate() + n); return fmtDate(d); }
+    function weekStartOf(s) { var d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return fmtDate(d); }
+    function diffDays(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 86400000); }
+    function fmtWon(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+    function fmtMin(m) { return Math.floor(m / 60) + '시간 ' + (m % 60) + '분'; }
+    function dowName(s) { return ['일', '월', '화', '수', '목', '금', '토'][parseDate(s).getDay()]; }
+    function korDate(s) { var d = parseDate(s); return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + dowName(s) + ')'; }
+    function shortDate(s) { var d = parseDate(s); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + dowName(s) + ')'; }
+
+    // 기록 1건의 근무 분
+    function recMinutes(r) {
+      if (!r.rawIn || !r.rawOut) return 0;
+      var a = new Date(String(r.rawIn).replace(/-/g, '/'));
+      var b = new Date(String(r.rawOut).replace(/-/g, '/'));
+      var m = Math.floor((b - a) / 60000);
+      return (isNaN(m) || m < 0) ? 0 : m;
+    }
+
+    // 직원 설정 읽기 (예전 데이터 호환: 숫자 = 시급 / 금액 방식은 시급 미입력 처리)
+    function normWage(n) {
+      var v = wageCache[n];
+      if (v === undefined || v === null) return null;
+      if (typeof v === 'number') return { type: 'month', hourly: v, startDate: '' };
+      var hourly = (v.hourly !== undefined) ? Number(v.hourly) : (v.type === 'hour' ? Number(v.amount) : 0);
+      var type = (v.type === 'day' || v.type === 'week' || v.type === 'month') ? v.type : 'month';
+      return { type: type, hourly: hourly || 0, startDate: v.startDate || '' };
+    }
+    function anchorOf(n) { var w = normWage(n); return (w && w.startDate) ? w.startDate : ''; }
+
+    // 주 시작일: 업무 시작일이 있으면 그날부터 7일 단위, 없으면 월요일
+    function weekStartFor(n, dateStr) {
+      var a = anchorOf(n);
+      if (!a) return weekStartOf(dateStr);
+      return addDays(a, Math.floor(diffDays(a, dateStr) / 7) * 7);
+    }
+    // 월 정산 기간: 해당 달의 시작일 '일' ~ 다음 달 같은 일의 전날 (31일 등은 짧은 달의 말일로 보정)
+    function cycleRange(ym, day) {
+      var y = +ym.substring(0, 4), m = +ym.substring(5, 7);
+      var dim = function(yy, mm) { return new Date(yy, mm, 0).getDate(); };
+      var start = new Date(y, m - 1, Math.min(day, dim(y, m)));
+      var ny = (m === 12) ? y + 1 : y, nm = (m === 12) ? 1 : m + 1;
+      var end = new Date(ny, nm - 1, Math.min(day, dim(ny, nm)));
+      end.setDate(end.getDate() - 1);
+      return { start: fmtDate(start), end: fmtDate(end) };
+    }
+    // 선택한 날짜가 속한 월 정산 기간
+    function monthPeriodFor(n, dateStr) {
+      var a = anchorOf(n), y = +dateStr.substring(0, 4), m = +dateStr.substring(5, 7);
+      if (!a) return { start: dateStr.substring(0, 7) + '-01', end: fmtDate(new Date(y, m, 0)) };
+      var day = +a.substring(8, 10);
+      var r = cycleRange(dateStr.substring(0, 7), day);
+      if (dateStr >= r.start) return r;
+      var py = (m === 1) ? y - 1 : y, pm = (m === 1) ? 12 : m - 1;
+      return cycleRange(py + '-' + pad2(pm), day);
+    }
+    // 직원의 급여 형태에 맞는 정산 기간
+    function periodFor(n, sel) {
+      var w = normWage(n), t = w ? w.type : 'month';
+      if (t === 'day') return { start: sel, end: sel };
+      if (t === 'week') { var ws = weekStartFor(n, sel); return { start: ws, end: addDays(ws, 6) }; }
+      return monthPeriodFor(n, sel);
+    }
+
+    // 직원별 주(정산 기준)별 / 일별 근무 분
+    function buildStats() {
+      var weekly = {}, daily = {};
+      rawDataCache.records.forEach(function(r) {
+        var m = recMinutes(r);
+        if (!m || !r.date) return;
+        var ws = weekStartFor(r.name, r.date);
+        if (!weekly[r.name]) weekly[r.name] = {};
+        weekly[r.name][ws] = (weekly[r.name][ws] || 0) + m;
+        if (!daily[r.name]) daily[r.name] = {};
+        daily[r.name][r.date] = (daily[r.name][r.date] || 0) + m;
+      });
+      return { weekly: weekly, daily: daily };
+    }
+
+    // 주휴수당: 주 15시간 이상 → (주 근무시간 ÷ 40 × 8시간, 최대 8시간) × 시급
+    function holidayPay(wage, weekMin) {
+      var h = weekMin / 60;
+      if (h < 15) return 0;
+      return Math.round(wage * (Math.min(h, 40) / 40 * 8));
+    }
+    // 휴일 여부 / 휴일근무 가산수당: 8시간까지 0.5배, 초과분 1.0배 가산
+    function isHoliday(dateStr) {
+      if (paySettings.sunday && parseDate(dateStr).getDay() === 0) return true;
+      return (paySettings.holidays || []).indexOf(dateStr) !== -1;
+    }
+    function holidayWorkPay(wage, minutes) {
+      var h = minutes / 60;
+      return Math.round(wage * (Math.min(h, 8) * 0.5 + Math.max(h - 8, 0) * 1.0));
+    }
+
+    function loadWages(cb) {
+      acct('getWages')
+        .then(function(data) {
+          wageCache = data.wages || {};
+          try { localStorage.setItem('wageCache', JSON.stringify(wageCache)); } catch (e) {}
+          return acct('getPaySettings');
+        })
+        .then(function(res) {
+          if (res && res.settings) {
+            paySettings = res.settings;
+            try { localStorage.setItem('paySettings', JSON.stringify(paySettings)); } catch (e) {}
+          }
+          if (cb) cb();
+        })
+        .catch(function() {
+          try { wageCache = JSON.parse(localStorage.getItem('wageCache') || '{}'); } catch (e) { wageCache = {}; }
+          try { paySettings = JSON.parse(localStorage.getItem('paySettings') || 'null') || paySettings; } catch (e) {}
+          if (cb) cb();
+        });
+    }
+
+    function getPayNames() {
+      var set = {};
+      rawDataCache.records.forEach(function(r) { if (r.name) set[r.name] = true; });
+      for (var n in wageCache) set[n] = true;
+      return Object.keys(set).sort();
+    }
+
+    function initPayroll() {
+      var sel = document.getElementById('wage-name-select');
+      var prev = sel.value;
+      sel.innerHTML = '';
+      var names = getPayNames();
+      if (names.length === 0) {
+        var o = document.createElement('option');
+        o.value = ''; o.textContent = '직원 없음';
+        sel.appendChild(o);
+      }
+      names.forEach(function(n) {
+        var o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        sel.appendChild(o);
+      });
+      if (prev && names.indexOf(prev) !== -1) sel.value = prev;
+      onWageNameChange();
+
+      if (!payInited) {
+        document.getElementById('pay-date').value = fmtDate(new Date());
+        payInited = true;
+      }
+      renderHolidayInputs();
+      renderPayroll();
+    }
+
+    function onWageNameChange() {
+      var name = document.getElementById('wage-name-select').value;
+      var w = name ? normWage(name) : null;
+      document.getElementById('wage-start-input').value = w ? w.startDate : '';
+      document.getElementById('wage-input').value = (w && w.hourly > 0) ? w.hourly : '';
+      document.getElementById('wage-type-select').value = w ? w.type : 'month';
+    }
+
+    function saveWage() {
+      var name = document.getElementById('wage-name-select').value;
+      var startDate = document.getElementById('wage-start-input').value;
+      var raw = document.getElementById('wage-input').value;
+      var hourly = Number(raw);
+      var type = document.getElementById('wage-type-select').value;
+      if (!name) { alert('직원을 선택해주세요.'); return; }
+      if (!raw || isNaN(hourly) || hourly <= 0) { alert('시급을 올바르게 입력해주세요.'); return; }
+
+      acct('saveWage', { name: name, wage: hourly, wageType: type, startDate: startDate })
+      .then(function(res) {
+        alert(res.message);
+        if (res.success) {
+          wageCache[name] = { type: type, hourly: hourly, startDate: startDate };
+          try { localStorage.setItem('wageCache', JSON.stringify(wageCache)); } catch (e) {}
+          renderPayroll();
+        }
+      })
+      .catch(function() { alert('저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'); });
+    }
+
+    function renderHolidayInputs() {
+      document.getElementById('holiday-sunday-toggle').checked = paySettings.sunday !== false;
+      document.getElementById('holiday-dates').value = (paySettings.holidays || []).join('\n');
+    }
+
+    function saveHolidays() {
+      var list = document.getElementById('holiday-dates').value.split(/[\s,]+/).filter(function(x) { return x; });
+      var bad = list.filter(function(x) { return !/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(parseDate(x).getTime()); });
+      if (bad.length) { alert('날짜 형식이 올바르지 않습니다 (예: 2026-12-25):\n' + bad.join(', ')); return; }
+      var settings = { sunday: document.getElementById('holiday-sunday-toggle').checked, holidays: list };
+      acct('savePaySettings', { settings: settings })
+      .then(function(res) {
+        alert(res.message);
+        if (res.success) {
+          paySettings = res.settings;
+          try { localStorage.setItem('paySettings', JSON.stringify(paySettings)); } catch (e) {}
+          renderHolidayInputs();
+          renderPayroll();
+        }
+      })
+      .catch(function() { alert('저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'); });
+    }
+
+    function setPayToday() {
+      document.getElementById('pay-date').value = fmtDate(new Date());
+      renderPayroll();
+    }
+
+    function calcPayroll() {
+      var sel = document.getElementById('pay-date').value;
+      if (!sel) return { label: '', rows: [] };
+      var incWeekly = document.getElementById('holiday-toggle').checked;
+      var incHoliday = document.getElementById('holiday-work-toggle').checked;
+      var st = buildStats();
+      var names = {};
+      rawDataCache.records.forEach(function(r) { if (r.name) names[r.name] = true; });
+
+      var rows = [];
+      Object.keys(names).sort().forEach(function(n) {
+        var w = normWage(n), type = w ? w.type : 'month', wage = w ? w.hourly : 0;
+        var p = periodFor(n, sel);
+        var daily = st.daily[n] || {}, wk = st.weekly[n] || {};
+        var minutes = 0, dayCount = 0, holMin = 0, holPay = 0;
+        for (var d in daily) {
+          if (d < p.start || d > p.end) continue;
+          minutes += daily[d]; dayCount++;
+          if (isHoliday(d)) { holMin += daily[d]; holPay += holidayWorkPay(wage, daily[d]); }
+        }
+        // 주휴수당 대상 주: 주급 = 해당 주 / 월급 = 마지막 날이 정산기간에 속하는 주 / 일급 = 없음
+        var weekKeys = [];
+        if (type !== 'day') {
+          for (var s in wk) {
+            var e = addDays(s, 6);
+            if (type === 'week' ? (s === p.start) : (e >= p.start && e <= p.end)) weekKeys.push(s);
+          }
+        }
+        if (minutes === 0 && !(incWeekly && weekKeys.length > 0)) return;
+
+        var row = { name: n, type: type, hasWage: !!(w && wage > 0), wage: wage, range: p, minutes: minutes,
+                    dayCount: dayCount, base: 0, weekly: 0, holiday: 0, holMin: holMin, total: 0 };
+        if (row.hasWage) {
+          row.base = Math.round(wage * minutes / 60);
+          if (incWeekly) weekKeys.forEach(function(k) { row.weekly += holidayPay(wage, wk[k]); });
+          if (incHoliday) row.holiday = holPay;
+        }
+        row.total = row.base + row.weekly + row.holiday;
+        rows.push(row);
+      });
+      return { label: korDate(sel) + ' 기준 (직원별 정산기간은 각 카드 참고)', rows: rows };
+    }
+
+    function renderPayroll() {
+      var box = document.getElementById('pay-result');
+      if (!box) return;
+      var res = calcPayroll();
+      document.getElementById('pay-period-label').innerText = res.label;
+
+      if (res.rows.length === 0) {
+        box.innerHTML = '<div class="pay-empty">해당 기간의 근무 기록이 없습니다.</div>';
+        return;
+      }
+
+      var incWeekly = document.getElementById('holiday-toggle').checked;
+      var incHoliday = document.getElementById('holiday-work-toggle').checked;
+      var ln = function(a, b) { return '<div class="pay-line"><span>' + a + '</span><b>' + b + '</b></div>'; };
+      var html = '', totalMin = 0, totalAll = 0;
+
+      res.rows.forEach(function(r) {
+        totalMin += r.minutes;
+        html += '<div class="pay-card"><div class="pay-card-title">' + esc(r.name) +
+                ' <span style="font-size:11px;color:#2b7a78;">[' + PAY_LABEL[r.type] + ']</span></div>';
+        html += ln('정산기간', r.type === 'day' ? shortDate(r.range.start) : shortDate(r.range.start) + ' ~ ' + shortDate(r.range.end));
+        if (!r.hasWage) {
+          html += ln('근무시간', fmtMin(r.minutes)) +
+                  '<div class="pay-line"><span>급여</span><b style="color:#e2584d;">설정 필요 (위에서 시급·급여 형태를 저장해주세요)</b></div></div>';
+          return;
+        }
+        totalAll += r.total;
+        html += ln('시급', fmtWon(r.wage));
+        if (r.type !== 'day') html += ln('근무일수', r.dayCount + '일');
+        html += ln('근무시간', fmtMin(r.minutes)) + ln('기본급', fmtWon(r.base));
+        if (r.type !== 'day' && incWeekly) html += ln('주휴수당', fmtWon(r.weekly));
+        if (incHoliday) html += ln('휴일근무수당', fmtWon(r.holiday) + (r.holMin ? ' (휴일 ' + fmtMin(r.holMin) + ')' : ''));
+        html += '<div class="pay-line sum"><span>' + PAY_LABEL[r.type] + '</span><b>' + fmtWon(r.total) + '</b></div></div>';
+      });
+
+      if (res.rows.length > 1) {
+        html += '<div class="pay-card total"><div class="pay-card-title">전체 합계</div>' +
+                ln('총 근무시간', fmtMin(totalMin)) +
+                '<div class="pay-line sum"><span>총 지급 예상액</span><b>' + fmtWon(totalAll) + '</b></div></div>';
+      }
+      box.innerHTML = html;
     }
 
     document.getElementById('admin-pw').addEventListener('keypress', function(e) { if (e.key === 'Enter') checkPassword(); });
