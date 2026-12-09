@@ -164,8 +164,13 @@
           <span>~</span>
           <input type="time" id="wage-fixed-out">
         </div>
+        <div id="wage-extra-box" style="display:none;">
+          <label class="pay-check"><input type="checkbox" id="wage-extra-in" onchange="onWageExtraChange()">일찍 출근한 시간도 급여에 반영</label>
+          <label class="pay-check"><input type="checkbox" id="wage-extra-out" onchange="onWageExtraChange()">늦게 퇴근한 시간도 급여에 반영</label>
+          <div class="pay-row" id="wage-extra-max-row" style="display:none;"><span class="pay-label">하루 한도(시간)</span><input type="number" id="wage-extra-max" placeholder="예: 2 (비우면 제한 없음)" step="0.5" min="0" inputmode="decimal"></div>
+        </div>
         <div class="pay-row"><button class="pay-btn" style="flex:1;" onclick="saveWage()">직원 설정 저장</button></div>
-        <div class="pay-note">※ 한 번 저장하면 수정하기 전까지 계속 적용돼요. 일급은 하루, 주급은 시작일부터 7일 단위, 월급은 시작일의 '일'부터 다음 달 전날까지 정산해요. 시작일을 비우면 주는 월~일, 월은 1일~말일이에요.<br>※ 근무 방식을 '시간 고정'으로 하면 출근 기록이 있는 날은 지정한 시간만큼(예: 10:00~14:00 = 4시간) 근무한 것으로 계산하고, 출근 기록이 없는 날은 제외해요. 퇴근을 늦게/일찍 눌러도 금액은 바뀌지 않아요.</div>
+        <div class="pay-note">※ 한 번 저장하면 수정하기 전까지 계속 적용돼요. 일급은 하루, 주급은 시작일부터 7일 단위, 월급은 시작일의 '일'부터 다음 달 전날까지 정산해요. 시작일을 비우면 주는 월~일, 월은 1일~말일이에요.<br>※ 근무 방식을 '시간 고정'으로 하면 출근 기록이 있는 날은 지정한 시간만큼(예: 10:00~14:00 = 4시간) 근무한 것으로 계산하고, 출근 기록이 없는 날은 제외해요. 퇴근을 지정 시간보다 일찍 누르면 빠른 만큼 차감되고, 늦게 누르거나 안 눌러도 기본은 지정 시간까지만 계산해요. '일찍 출근/늦게 퇴근 시간도 반영'을 체크하면 그 직원은 지정 시간 밖의 시간도 급여에 더해지고, '하루 한도'를 넣으면 그 시간까지만 더해요(퇴근을 깜빡해서 다음 날 찍은 경우 방지). 퇴근을 안 누른 날은 급여 카드에 날짜가 표시돼요.</div>
       </div>
 
       <div class="pay-card">
@@ -185,7 +190,7 @@
       <div class="pay-period" id="pay-period-label"></div>
       <div id="pay-result"></div>
       <div class="pay-note">
-        ※ 기본급 = 시급 × 근무시간(분 단위, 원 미만 반올림). 일급은 선택한 날짜 하루, 주급·월급은 직원별 정산기간 전체입니다. 퇴근 기록이 없는 건은 제외됩니다. (단, '시간 고정' 직원은 출근 기록만 있으면 퇴근 누락이어도 지정 시간으로 계산합니다.)<br>
+        ※ 기본급 = 시급 × 근무시간(분 단위, 원 미만 반올림). 일급은 선택한 날짜 하루, 주급·월급은 직원별 정산기간 전체입니다. 퇴근 기록이 없는 건은 제외됩니다. (단, '시간 고정' 직원은 출근 기록만 있으면 퇴근 누락이어도 지정 시간으로 계산하며, 지정 퇴근시간보다 일찍 찍은 퇴근은 그만큼 차감합니다.)<br>
         ※ 주휴수당(주급·월급에만 적용) = 주 근무시간이 15시간 이상일 때 (주 근무시간 ÷ 40 × 8시간, 최대 8시간) × 시급. 월급에는 각 주의 마지막 날이 정산기간에 속하는 주의 주휴수당이 합산됩니다. 소정근로일 개근 여부는 반영하지 않습니다.<br>
         ※ 휴일근무수당 = 휴일(일요일·등록한 공휴일)에 일한 시간 × 시급 × 0.5 (8시간 초과분은 × 1.0). 기본급에 1.0배는 이미 포함되어 있어 가산분만 더합니다. 연장·야간 가산은 포함하지 않습니다.
       </div>
@@ -907,10 +912,11 @@
     function normWage(n) {
       var v = wageCache[n];
       if (v === undefined || v === null) return null;
-      if (typeof v === 'number') return { type: 'month', hourly: v, startDate: '', fixedIn: '', fixedOut: '' };
+      if (typeof v === 'number') return { type: 'month', hourly: v, startDate: '', fixedIn: '', fixedOut: '', extraIn: false, extraOut: false, extraMax: 0 };
       var hourly = (v.hourly !== undefined) ? Number(v.hourly) : (v.type === 'hour' ? Number(v.amount) : 0);
       var type = (v.type === 'day' || v.type === 'week' || v.type === 'month') ? v.type : 'month';
-      return { type: type, hourly: hourly || 0, startDate: v.startDate || '', fixedIn: v.fixedIn || '', fixedOut: v.fixedOut || '' };
+      return { type: type, hourly: hourly || 0, startDate: v.startDate || '', fixedIn: v.fixedIn || '', fixedOut: v.fixedOut || '',
+               extraIn: !!v.extraIn, extraOut: !!v.extraOut, extraMax: Number(v.extraMax) || 0 };
     }
     // 시간 고정 직원 여부 / 고정 근무 분 (퇴근이 출근보다 이르거나 같으면 다음 날 퇴근으로 계산)
     function isFixed(n) { var w = normWage(n); return !!(w && w.fixedIn && w.fixedOut); }
@@ -958,23 +964,65 @@
       return monthPeriodFor(n, sel);
     }
 
+    // 시간 고정 직원의 하루 계산
+    // - 기본: 고정 시간 중 실제로 일한 만큼 (퇴근이 빠르면 차감, 늦게 찍어도 고정 시간까지만)
+    // - 직원별 설정 시: 일찍 출근/늦게 퇴근한 시간을 추가로 반영 (하루 한도 적용)
+    // - 퇴근 기록이 없으면 지정 시간 전체로 계산하되 '퇴근 미기록'으로 표시
+    function fixedDayInfo(r) {
+      var w = normWage(r.name), full = fixedMinutes(r.name);
+      var p = w.fixedIn.split(':');
+      var start = parseDate(r.date); start.setHours(+p[0], +p[1], 0, 0);
+      var end = new Date(start.getTime() + full * 60000);
+      var inD = new Date(String(r.rawIn).replace(/-/g, '/'));
+      var out = r.rawOut ? new Date(String(r.rawOut).replace(/-/g, '/')) : null;
+      if (out && isNaN(out)) out = null;
+      var hasIn = !isNaN(inD);
+      var mins = function(a, b) { return Math.floor((b - a) / 60000); };
+
+      var base = full, early = 0;
+      if (out) {
+        base = Math.max(0, Math.min(full, mins(start, out)));
+        early = full - base;
+      }
+      var extra = 0;
+      if (w.extraIn && hasIn && inD < start) {
+        var e1 = out ? Math.min(start, out) : start;
+        extra += Math.max(0, mins(inD, e1));
+      }
+      if (w.extraOut && out && out > end) {
+        var s2 = hasIn ? new Date(Math.max(end.getTime(), inD.getTime())) : end;
+        extra += Math.max(0, mins(s2, out));
+      }
+      if (w.extraMax > 0) extra = Math.min(extra, w.extraMax);
+
+      var noOut = out ? false : ((r.workTimeStr === '퇴근 누락') || (new Date() > end));
+      return { min: base + extra, early: early, extra: extra, noOut: noOut };
+    }
+
     // 직원별 주(정산 기준)별 / 일별 근무 분
     // - 일반 직원: 실제 출근~퇴근 시간
-    // - 시간 고정 직원: 출근 기록이 있는 날은 지정한 시간만큼(하루 1회) 인정
+    // - 시간 고정 직원: 출근 기록이 있는 날은 지정 시간(하루 1회)에서 조기 퇴근분만 차감
     function buildStats() {
-      var weekly = {}, daily = {};
+      var weekly = {}, daily = {}, fixed = {};
       rawDataCache.records.forEach(function(r) {
         if (!r.date || !r.name) return;
         if (isFixed(r.name)) {
           if (!r.rawIn) return; // 출근 기록이 없는 건(출근 누락)은 제외
-          if (!daily[r.name]) daily[r.name] = {};
-          daily[r.name][r.date] = fixedMinutes(r.name);
+          var info = fixedDayInfo(r);
+          if (!fixed[r.name]) fixed[r.name] = {};
+          var cur = fixed[r.name][r.date];
+          // 같은 날 기록이 여러 개면 근무가 더 긴 쪽(동률이면 퇴근이 기록된 쪽)을 사용
+          if (!cur || info.min > cur.min || (info.min === cur.min && cur.noOut && !info.noOut)) fixed[r.name][r.date] = info;
         } else {
           var m = recMinutes(r);
           if (!m) return;
           if (!daily[r.name]) daily[r.name] = {};
           daily[r.name][r.date] = (daily[r.name][r.date] || 0) + m;
         }
+      });
+      Object.keys(fixed).forEach(function(n) {
+        if (!daily[n]) daily[n] = {};
+        Object.keys(fixed[n]).forEach(function(d) { daily[n][d] = fixed[n][d].min; });
       });
       Object.keys(daily).forEach(function(n) {
         weekly[n] = {};
@@ -983,7 +1031,7 @@
           weekly[n][ws] = (weekly[n][ws] || 0) + daily[n][d];
         });
       });
-      return { weekly: weekly, daily: daily };
+      return { weekly: weekly, daily: daily, fixed: fixed };
     }
 
     // 주휴수당: 주 15시간 이상 → (주 근무시간 ÷ 40 × 8시간, 최대 8시간) × 시급
@@ -1066,11 +1114,27 @@
       document.getElementById('wage-mode-select').value = fixed ? 'fixed' : 'actual';
       document.getElementById('wage-fixed-in').value = fixed ? w.fixedIn : '';
       document.getElementById('wage-fixed-out').value = fixed ? w.fixedOut : '';
+      document.getElementById('wage-extra-in').checked = !!(fixed && w.extraIn);
+      document.getElementById('wage-extra-out').checked = !!(fixed && w.extraOut);
+      document.getElementById('wage-extra-max').value = (fixed && w.extraMax > 0) ? (w.extraMax / 60) : '';
       onWageModeChange();
     }
     function onWageModeChange() {
       var fixed = document.getElementById('wage-mode-select').value === 'fixed';
       document.getElementById('wage-fixed-row').style.display = fixed ? 'flex' : 'none';
+      document.getElementById('wage-extra-box').style.display = fixed ? 'block' : 'none';
+      updateExtraVisibility();
+    }
+    function updateExtraVisibility() {
+      var on = document.getElementById('wage-extra-in').checked || document.getElementById('wage-extra-out').checked;
+      document.getElementById('wage-extra-max-row').style.display = on ? 'flex' : 'none';
+    }
+    // 체크를 처음 켤 때 하루 한도를 2시간으로 채워 둠 (원하면 수정/삭제 가능)
+    function onWageExtraChange() {
+      var on = document.getElementById('wage-extra-in').checked || document.getElementById('wage-extra-out').checked;
+      var mx = document.getElementById('wage-extra-max');
+      if (on && mx.value === '') mx.value = 2;
+      updateExtraVisibility();
     }
 
     function saveWage() {
@@ -1081,19 +1145,27 @@
       var type = document.getElementById('wage-type-select').value;
       if (!name) { alert('직원을 선택해주세요.'); return; }
       if (!raw || isNaN(hourly) || hourly <= 0) { alert('시급을 올바르게 입력해주세요.'); return; }
-      var fixedIn = '', fixedOut = '';
+      var fixedIn = '', fixedOut = '', extraIn = false, extraOut = false, extraMax = 0;
       if (document.getElementById('wage-mode-select').value === 'fixed') {
         fixedIn = document.getElementById('wage-fixed-in').value;
         fixedOut = document.getElementById('wage-fixed-out').value;
         if (!fixedIn || !fixedOut) { alert('고정 출근 시간과 퇴근 시간을 모두 입력해주세요.'); return; }
         if (fixedIn === fixedOut) { alert('출근 시간과 퇴근 시간이 같습니다.'); return; }
+        extraIn = document.getElementById('wage-extra-in').checked;
+        extraOut = document.getElementById('wage-extra-out').checked;
+        var mxRaw = document.getElementById('wage-extra-max').value;
+        if ((extraIn || extraOut) && mxRaw !== '') {
+          var mxH = Number(mxRaw);
+          if (isNaN(mxH) || mxH < 0 || mxH > 12) { alert('하루 한도는 0~12시간 사이로 입력해주세요.'); return; }
+          extraMax = Math.round(mxH * 60);
+        }
       }
 
-      acct('saveWage', { name: name, wage: hourly, wageType: type, startDate: startDate, fixedIn: fixedIn, fixedOut: fixedOut })
+      acct('saveWage', { name: name, wage: hourly, wageType: type, startDate: startDate, fixedIn: fixedIn, fixedOut: fixedOut, extraIn: extraIn, extraOut: extraOut, extraMax: extraMax })
       .then(function(res) {
         alert(res.message);
         if (res.success) {
-          wageCache[name] = { type: type, hourly: hourly, startDate: startDate, fixedIn: fixedIn, fixedOut: fixedOut };
+          wageCache[name] = { type: type, hourly: hourly, startDate: startDate, fixedIn: fixedIn, fixedOut: fixedOut, extraIn: extraIn, extraOut: extraOut, extraMax: extraMax };
           try { localStorage.setItem('wageCache', JSON.stringify(wageCache)); } catch (e) {}
           renderPayroll();
         }
@@ -1144,9 +1216,15 @@
         var p = periodFor(n, sel);
         var daily = st.daily[n] || {}, wk = st.weekly[n] || {};
         var minutes = 0, dayCount = 0, holMin = 0, holPay = 0;
+        var fx = (st.fixed && st.fixed[n]) || {}, noOutDays = [], earlyDays = [], extraDays = [];
         for (var d in daily) {
           if (d < p.start || d > p.end) continue;
           minutes += daily[d]; dayCount++;
+          if (fx[d]) {
+            if (fx[d].noOut) noOutDays.push(d);
+            if (fx[d].early > 0) earlyDays.push({ d: d, m: fx[d].early });
+            if (fx[d].extra > 0) extraDays.push({ d: d, m: fx[d].extra });
+          }
           if (isHoliday(d)) { holMin += daily[d]; holPay += holidayWorkPay(wage, daily[d]); }
         }
         // 주휴수당 대상 주: 주급 = 해당 주 / 월급 = 마지막 날이 정산기간에 속하는 주 / 일급 = 없음
@@ -1161,7 +1239,9 @@
 
         var row = { name: n, type: type, hasWage: !!(w && wage > 0), wage: wage, range: p, minutes: minutes,
                     dayCount: dayCount, base: 0, weekly: 0, holiday: 0, holMin: holMin, total: 0,
-                    fixed: isFixed(n), fixedIn: w ? w.fixedIn : '', fixedOut: w ? w.fixedOut : '' };
+                    fixed: isFixed(n), fixedIn: w ? w.fixedIn : '', fixedOut: w ? w.fixedOut : '',
+                    noOutDays: noOutDays.sort(), earlyDays: earlyDays.sort(function(x, y) { return x.d < y.d ? -1 : 1; }),
+                    extraDays: extraDays.sort(function(x, y) { return x.d < y.d ? -1 : 1; }) };
         if (row.hasWage) {
           row.base = Math.round(wage * minutes / 60);
           if (incWeekly) weekKeys.forEach(function(k) { row.weekly += holidayPay(wage, wk[k]); });
@@ -1203,7 +1283,20 @@
         html += ln('시급', fmtWon(r.wage));
         if (r.fixed) html += ln('근무 방식', '고정 ' + r.fixedIn + ' ~ ' + r.fixedOut + ' (출근 여부 기준)');
         if (r.type !== 'day') html += ln(r.fixed ? '출근일수' : '근무일수', r.dayCount + '일');
-        html += ln('근무시간', fmtMin(r.minutes)) + ln('기본급', fmtWon(r.base));
+        html += ln('근무시간', fmtMin(r.minutes));
+        if (r.fixed && r.earlyDays.length) {
+          html += '<div class="pay-line"><span>조기 퇴근(차감)</span><b style="text-align:right;max-width:65%;">' +
+                  r.earlyDays.map(function(x) { return shortDate(x.d) + ' -' + (x.m < 60 ? x.m + '분' : fmtMin(x.m)); }).join(', ') + '</b></div>';
+        }
+        if (r.fixed && r.extraDays.length) {
+          html += '<div class="pay-line"><span>추가 인정(+)</span><b style="text-align:right;max-width:65%;">' +
+                  r.extraDays.map(function(x) { return shortDate(x.d) + ' +' + (x.m < 60 ? x.m + '분' : fmtMin(x.m)); }).join(', ') + '</b></div>';
+        }
+        if (r.fixed && r.noOutDays.length) {
+          html += '<div class="pay-line"><span>퇴근 미기록 (' + r.noOutDays.length + '일)</span><b style="color:#e2584d;text-align:right;max-width:65%;">' +
+                  r.noOutDays.map(shortDate).join(', ') + '<br><span style="font-weight:normal;font-size:10px;">지정 시간으로 계산됨</span></b></div>';
+        }
+        html += ln('기본급', fmtWon(r.base));
         if (r.type !== 'day' && incWeekly) html += ln('주휴수당', fmtWon(r.weekly));
         if (incHoliday) html += ln('휴일근무수당', fmtWon(r.holiday) + (r.holMin ? ' (휴일 ' + fmtMin(r.holMin) + ')' : ''));
         html += '<div class="pay-line sum"><span>' + PAY_LABEL[r.type] + '</span><b>' + fmtWon(r.total) + '</b></div></div>';
